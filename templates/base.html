@@ -57,6 +57,9 @@
   </div>
 </nav>
 
+<!-- ── Backdrop (mobile) ─────────────────────────────────────────────── -->
+<div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
 <!-- ── Main ──────────────────────────────────────────────────────────── -->
 <main class="main-content" id="main">
   <div class="topbar">
@@ -80,11 +83,38 @@
 <script src="{{ url_for('static', filename='js/plotly.min.js') }}"></script>
 <script>
   // ── Sidebar toggle ──────────────────────────────────────────────────────
-  const sidebar = document.getElementById('sidebar');
-  const main    = document.getElementById('main');
+  const sidebar   = document.getElementById('sidebar');
+  const main      = document.getElementById('main');
+  const backdrop  = document.getElementById('sidebarBackdrop');
+
+  function isMobile() { return window.innerWidth <= 768; }
+
+  function closeMobileSidebar() {
+    sidebar.classList.remove('mobile-open');
+    backdrop.classList.remove('active');
+  }
+
   document.getElementById('sidebarToggle').addEventListener('click', () => {
-    sidebar.classList.toggle('collapsed');
-    main.classList.toggle('expanded');
+    if (isMobile()) {
+      const opening = !sidebar.classList.contains('mobile-open');
+      sidebar.classList.toggle('mobile-open');
+      backdrop.classList.toggle('active', opening);
+    } else {
+      sidebar.classList.toggle('collapsed');
+      main.classList.toggle('expanded');
+    }
+  });
+
+  backdrop.addEventListener('click', closeMobileSidebar);
+
+  // Fecha sidebar mobile ao navegar para outro link
+  sidebar.querySelectorAll('.nav-link').forEach(link => {
+    link.addEventListener('click', () => { if (isMobile()) closeMobileSidebar(); });
+  });
+
+  // Ajusta ao redimensionar (ex: rotação de tela)
+  window.addEventListener('resize', () => {
+    if (!isMobile()) closeMobileSidebar();
   });
 
   // ── Theme ───────────────────────────────────────────────────────────────
