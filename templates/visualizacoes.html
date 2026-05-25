@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Visualizações{% endblock %}
+{% block page_title %}Visualizações{% endblock %}
+
+{% block content %}
+
+<div class="section-header mb-4">
+  <div class="section-icon"><i class="fas fa-chart-column"></i></div>
+  <div>
+    <div class="section-title">Etapa 4 — Visualizações Gráficas</div>
+    <div class="section-subtitle">Distribuições, dispersão e relações entre os atributos do dataset.</div>
+  </div>
+</div>
+
+<!-- Nav tabs -->
+<ul class="viz-tabs mb-4" id="vizTabs">
+  <li><a class="viz-tab active" href="#" data-target="histogramas">
+    <i class="fas fa-chart-bar me-2"></i>Histogramas
+  </a></li>
+  <li><a class="viz-tab" href="#" data-target="boxplots">
+    <i class="fas fa-chart-simple me-2"></i>Boxplots
+  </a></li>
+  <li><a class="viz-tab" href="#" data-target="scatter">
+    <i class="fas fa-circle-dot me-2"></i>Scatter Plots
+  </a></li>
+  <li><a class="viz-tab" href="#" data-target="pairplot">
+    <i class="fas fa-grid-2 me-2"></i>Scatter Matrix
+  </a></li>
+</ul>
+
+<!-- Histogramas -->
+<div class="viz-panel" id="histogramas">
+  <div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <span class="card-title"><i class="fas fa-chart-bar me-2"></i>Histogramas de Distribuição por Atributo e Classe</span>
+    </div>
+    <div class="card-body">
+      <div id="chart-hist"></div>
+      <div class="info-box mt-3">
+        <i class="fas fa-lightbulb me-2 text-accent"></i>
+        <span>Os histogramas revelam separabilidade visual em atributos como <strong>flavanoids</strong>, <strong>proline</strong> e <strong>alcohol</strong>, onde as três classes apresentam distribuições distintas.</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Boxplots -->
+<div class="viz-panel d-none" id="boxplots">
+  <div class="card mb-4">
+    <div class="card-header">
+      <span class="card-title"><i class="fas fa-chart-simple me-2"></i>Boxplots por Atributo e Classe</span>
+    </div>
+    <div class="card-body">
+      <div id="chart-box"></div>
+      <div class="info-box mt-3">
+        <i class="fas fa-lightbulb me-2 text-accent"></i>
+        <span>Boxplots permitem identificar medianas, dispersão e outliers por classe. A cruz (×) indica a média de cada distribuição.</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Scatter Plots -->
+<div class="viz-panel d-none" id="scatter">
+  <div class="card mb-4">
+    <div class="card-header">
+      <span class="card-title"><i class="fas fa-circle-dot me-2"></i>Scatter Plots — Pares de Variáveis</span>
+    </div>
+    <div class="card-body">
+      <div id="chart-scatter"></div>
+      <div class="info-box mt-3">
+        <i class="fas fa-lightbulb me-2 text-accent"></i>
+        <span>Boa separabilidade entre as classes, especialmente em <strong>alcohol × proline</strong> e <strong>flavanoids × color_intensity</strong>.</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Scatter Matrix (Pairplot) -->
+<div class="viz-panel d-none" id="pairplot">
+  <div class="card mb-4">
+    <div class="card-header">
+      <span class="card-title"><i class="fas fa-grid-2 me-2"></i>Scatter Matrix — Top 5 Features Discriminantes</span>
+    </div>
+    <div class="card-body">
+      <div id="chart-pair"></div>
+      <div class="info-box mt-3">
+        <i class="fas fa-lightbulb me-2 text-accent"></i>
+        <span>Features selecionadas: <strong>alcohol, flavanoids, color_intensity, proline, od280/od315</strong>. O pairplot confirma a boa separabilidade linear entre as três classes.</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Lazy chart rendering — only render when tab is activated
+  const chartData = {
+    histogramas: { id: 'chart-hist',    json: {{ fig_hist    | safe }}, rendered: false },
+    boxplots:    { id: 'chart-box',     json: {{ fig_box     | safe }}, rendered: false },
+    scatter:     { id: 'chart-scatter', json: {{ fig_scatter | safe }}, rendered: false },
+    pairplot:    { id: 'chart-pair',    json: {{ fig_pair    | safe }}, rendered: false },
+  };
+
+  function activateTab(target) {
+    document.querySelectorAll('.viz-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.viz-panel').forEach(p => p.classList.add('d-none'));
+    document.querySelector(`[data-target="${target}"]`).classList.add('active');
+    document.getElementById(target).classList.remove('d-none');
+
+    const c = chartData[target];
+    if (!c.rendered) {
+      renderChart(c.id, c.json);  // usa renderChart do base para suporte ao tema
+      c.rendered = true;
+    }
+  }
+
+  document.querySelectorAll('.viz-tab').forEach(tab => {
+    tab.addEventListener('click', e => {
+      e.preventDefault();
+      activateTab(tab.dataset.target);
+    });
+  });
+
+  // Render the first tab on load
+  activateTab('histogramas');
+</script>
+{% endblock %}

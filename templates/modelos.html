@@ -1,0 +1,239 @@
+{% extends "base.html" %}
+{% block title %}Modelos ML{% endblock %}
+{% block page_title %}Modelos ML{% endblock %}
+
+{% block content %}
+
+<!-- Etapa 5 — Preprocessing -->
+<div id="etapa-5" class="section-header mb-3">
+  <div class="section-icon"><i class="fas fa-sliders"></i></div>
+  <div>
+    <div class="section-title">Etapa 5 — Pré-processamento</div>
+    <div class="section-subtitle">Padronização com StandardScaler. Necessária pois os atributos possuem escalas muito diferentes.</div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><span class="card-title"><i class="fas fa-table me-2"></i>Antes vs Após Padronização</span></div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm mb-0">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th class="text-end">Média orig.</th>
+                <th class="text-end">Std orig.</th>
+                <th class="text-end">Média scaled</th>
+                <th class="text-end">Std scaled</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in preproc_comparison %}
+              <tr>
+                <td class="feat-cell">{{ row.feature }}</td>
+                <td class="text-end text-mono text-muted">{{ row.mean_orig }}</td>
+                <td class="text-end text-mono text-muted">{{ row.std_orig }}</td>
+                <td class="text-end text-mono text-success">{{ row.mean_scaled }}</td>
+                <td class="text-end text-mono text-success">{{ row.std_scaled }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="info-box h-100 d-flex align-items-start gap-3" style="padding:20px">
+      <i class="fas fa-circle-info fa-lg text-accent mt-1"></i>
+      <div>
+        <strong class="d-block mb-2">Por que padronizar?</strong>
+        <ul class="mb-0 ps-3" style="font-size:.88rem">
+          <li class="mb-1">Atributos como <code>proline</code> chegam a 1680, enquanto <code>nonflavanoid_phenols</code> fica abaixo de 1.</li>
+          <li class="mb-1">Algoritmos baseados em distância (KNN, SVM) são sensíveis a diferenças de escala.</li>
+          <li>Após StandardScaler: <strong>média ≈ 0 e std ≈ 1</strong> para todas as features.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<hr class="section-divider">
+
+<!-- Etapa 6 — Split -->
+<div id="etapa-6" class="section-header mb-3">
+  <div class="section-icon"><i class="fas fa-scissors"></i></div>
+  <div>
+    <div class="section-title">Etapa 6 — Divisão Treino / Teste</div>
+    <div class="section-subtitle">Split 80/20 estratificado com random_state=42 para reprodutibilidade.</div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon teal"><i class="fas fa-database"></i></div>
+      <div><div class="stat-value">{{ split_info.total }}</div><div class="stat-label">Total</div></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon gold"><i class="fas fa-graduation-cap"></i></div>
+      <div><div class="stat-value">{{ split_info.train }}</div><div class="stat-label">Treino ({{ split_info.train_pct }}%)</div></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon blue"><i class="fas fa-vial"></i></div>
+      <div><div class="stat-value">{{ split_info.test }}</div><div class="stat-label">Teste ({{ split_info.test_pct }}%)</div></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon red"><i class="fas fa-check"></i></div>
+      <div><div class="stat-value">42</div><div class="stat-label">random_state</div></div>
+    </div>
+  </div>
+</div>
+
+<hr class="section-divider">
+
+<!-- Etapa 7 — Algorithms -->
+<div id="etapa-7" class="section-header mb-3">
+  <div class="section-icon"><i class="fas fa-brain"></i></div>
+  <div>
+    <div class="section-title">Etapa 7 — Algoritmos de Machine Learning</div>
+    <div class="section-subtitle">4 classificadores com Cross-Validation Estratificado (k=5 folds).</div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  {% set icons = {'KNN (k=5)': 'fa-ruler-combined', 'Decision Tree': 'fa-diagram-project', 'Random Forest': 'fa-tree', 'SVM (RBF)': 'fa-bezier-curve'} %}
+  {% set colors_cls = ['teal', 'gold', 'red', 'blue'] %}
+  {% for name, r in model_results.items() %}
+  <div class="col-12 col-sm-6 col-xl-3">
+    <div class="algo-card {% if name == best_model_name %}algo-card-best{% endif %}">
+      {% if name == best_model_name %}<div class="algo-best-badge"><i class="fas fa-trophy me-1"></i>Melhor Modelo</div>{% endif %}
+      <div class="algo-icon {{ colors_cls[loop.index0] }}">
+        <i class="fas {{ icons.get(name, 'fa-robot') }}"></i>
+      </div>
+      <div class="algo-name">{{ name }}</div>
+      <div class="algo-just">{{ r.justification }}</div>
+      <div class="algo-metrics">
+        <div class="algo-metric-item">
+          <span class="algo-metric-label">CV Acc</span>
+          <span class="algo-metric-value">{{ "%.4f" | format(r.cv_mean) }}</span>
+        </div>
+        <div class="algo-metric-item">
+          <span class="algo-metric-label">±</span>
+          <span class="algo-metric-value text-muted">{{ "%.4f" | format(r.cv_std) }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- CV Boxplot -->
+<div class="card mb-4">
+  <div class="card-header"><span class="card-title"><i class="fas fa-chart-simple me-2"></i>Cross-Validation Accuracy (5 Folds)</span></div>
+  <div class="card-body"><div id="chart-cv"></div></div>
+</div>
+
+<hr class="section-divider">
+
+<!-- Etapa 8 — Evaluation -->
+<div id="etapa-8" class="section-header mb-3">
+  <div class="section-icon"><i class="fas fa-chart-line"></i></div>
+  <div>
+    <div class="section-title">Etapa 8 — Avaliação dos Modelos</div>
+    <div class="section-subtitle">Métricas no conjunto de teste (20%) — Accuracy, Precision, Recall e F1-Score.</div>
+  </div>
+</div>
+
+<!-- Metrics Table -->
+<div class="card mb-4">
+  <div class="card-header"><span class="card-title"><i class="fas fa-table me-2"></i>Tabela Comparativa de Métricas</span></div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table mb-0">
+        <thead>
+          <tr>
+            <th>Modelo</th>
+            <th class="text-center">Accuracy</th>
+            <th class="text-center">Precision</th>
+            <th class="text-center">Recall</th>
+            <th class="text-center">F1-Score</th>
+            <th class="text-center">CV Média</th>
+            <th class="text-center">CV Std</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for name, r in model_results.items() %}
+          <tr {% if name == best_model_name %}class="row-highlight"{% endif %}>
+            <td>
+              {% if name == best_model_name %}<i class="fas fa-trophy text-accent me-1"></i>{% endif %}
+              <strong>{{ name }}</strong>
+            </td>
+            {% for metric in [r.accuracy, r.precision, r.recall, r.f1] %}
+            <td class="text-center">
+              <span class="metric-badge {% if metric == 1.0 %}metric-perfect{% elif metric >= 0.97 %}metric-good{% else %}metric-fair{% endif %}">
+                {{ "%.4f" | format(metric) }}
+              </span>
+            </td>
+            {% endfor %}
+            <td class="text-center text-mono">{{ "%.4f" | format(r.cv_mean) }}</td>
+            <td class="text-center text-muted text-mono">±{{ "%.4f" | format(r.cv_std) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Metrics bar chart -->
+<div class="card mb-4">
+  <div class="card-header"><span class="card-title"><i class="fas fa-chart-bar me-2"></i>Comparação Gráfica de Métricas</span></div>
+  <div class="card-body"><div id="chart-metrics"></div></div>
+</div>
+
+<!-- Confusion Matrices -->
+<div class="card mb-4">
+  <div class="card-header"><span class="card-title"><i class="fas fa-grid me-2"></i>Matrizes de Confusão</span></div>
+  <div class="card-body"><div id="chart-cm"></div></div>
+</div>
+
+<!-- Feature Importance -->
+<div class="card mb-4">
+  <div class="card-header">
+    <span class="card-title"><i class="fas fa-ranking-star me-2"></i>Feature Importance — Random Forest</span>
+  </div>
+  <div class="card-body">
+    <div id="chart-fi"></div>
+    <div class="info-box mt-3">
+      <i class="fas fa-lightbulb me-2 text-accent"></i>
+      <span>
+        Top 3 features mais importantes:
+        {% set top3 = feature_importances[-3:] | reverse | list %}
+        {% for feat, imp in top3 %}
+        <strong>{{ feat }}</strong> ({{ "%.3f" | format(imp) }}){% if not loop.last %}, {% endif %}
+        {% endfor %}.
+        Esses atributos são os mais discriminantes para separar os três cultivares.
+      </span>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  renderChart('chart-cv',      {{ fig_cv      | safe }});
+  renderChart('chart-metrics', {{ fig_metrics | safe }});
+  renderChart('chart-cm',      {{ fig_cm      | safe }});
+  renderChart('chart-fi',      {{ fig_fi      | safe }});
+</script>
+{% endblock %}

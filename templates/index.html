@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- Hero -->
+<div class="hero">
+  <div class="hero-body">
+    <h1>Análise do <span>Wine Dataset</span></h1>
+    <p>Pipeline completo de Machine Learning para classificação multiclasse de vinhos com base em 13 atributos físico-químicos. Quatro algoritmos treinados, avaliados e comparados.</p>
+    <div class="hero-tags">
+      <span class="hero-tag"><i class="fas fa-database me-1"></i>178 amostras</span>
+      <span class="hero-tag"><i class="fas fa-list me-1"></i>13 features</span>
+      <span class="hero-tag"><i class="fas fa-layer-group me-1"></i>3 cultivares</span>
+      <span class="hero-tag"><i class="fas fa-robot me-1"></i>4 algoritmos</span>
+      <span class="hero-tag"><i class="fas fa-university me-1"></i>UCB · Scikit-Learn</span>
+    </div>
+  </div>
+</div>
+
+<!-- Stat Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon red"><i class="fas fa-database"></i></div>
+      <div>
+        <div class="stat-value">{{ dataset_info.n_samples }}</div>
+        <div class="stat-label">Amostras</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon gold"><i class="fas fa-list-check"></i></div>
+      <div>
+        <div class="stat-value">{{ dataset_info.n_features }}</div>
+        <div class="stat-label">Atributos</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon teal"><i class="fas fa-layer-group"></i></div>
+      <div>
+        <div class="stat-value">{{ dataset_info.classes | length }}</div>
+        <div class="stat-label">Classes</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="stat-icon blue"><i class="fas fa-trophy"></i></div>
+      <div>
+        <div class="stat-value">{{ "%.1f" | format(best_model_acc * 100) }}<small>%</small></div>
+        <div class="stat-label">Melhor Acc.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Best Model + Class Distribution -->
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-7">
+    <!-- Best Model Banner -->
+    <div class="best-model-banner mb-3">
+      <div class="bm-icon">🏆</div>
+      <div>
+        <div class="bm-name">{{ best_model_name }}</div>
+        <div class="bm-desc">Melhor modelo por Accuracy no conjunto de teste</div>
+      </div>
+      <div class="bm-acc ms-auto">{{ "%.4f" | format(best_model_acc) }}</div>
+    </div>
+
+    <!-- Model results table -->
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span class="card-title"><i class="fas fa-table me-2"></i>Resumo dos Modelos</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table mb-0">
+            <thead>
+              <tr>
+                <th>Modelo</th>
+                <th class="text-center">Accuracy</th>
+                <th class="text-center">F1-Score</th>
+                <th class="text-center">CV (média)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for name, r in model_results.items() %}
+              <tr {% if name == best_model_name %}class="row-highlight"{% endif %}>
+                <td>
+                  {% if name == best_model_name %}<i class="fas fa-trophy text-accent me-1"></i>{% endif %}
+                  <strong>{{ name }}</strong>
+                </td>
+                <td class="text-center">
+                  <span class="metric-badge {% if r.accuracy == 1.0 %}metric-perfect{% elif r.accuracy >= 0.97 %}metric-good{% else %}metric-fair{% endif %}">
+                    {{ "%.4f" | format(r.accuracy) }}
+                  </span>
+                </td>
+                <td class="text-center">
+                  <span class="metric-badge {% if r.f1 == 1.0 %}metric-perfect{% elif r.f1 >= 0.97 %}metric-good{% else %}metric-fair{% endif %}">
+                    {{ "%.4f" | format(r.f1) }}
+                  </span>
+                </td>
+                <td class="text-center text-muted">{{ "%.4f" | format(r.cv_mean) }} <small>±{{ "%.4f" | format(r.cv_std) }}</small></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <!-- Class balance -->
+    <div class="card h-100">
+      <div class="card-header">
+        <span class="card-title"><i class="fas fa-chart-pie me-2"></i>Distribuição de Classes</span>
+      </div>
+      <div class="card-body">
+        {% for i in range(class_balance.labels | length) %}
+        <div class="class-bar-item mb-3">
+          <div class="d-flex justify-content-between mb-1">
+            <span class="class-label class-label-{{ i }}">{{ class_balance.labels[i] }}</span>
+            <span class="text-muted small">{{ class_balance.values[i] }} amostras ({{ class_balance.percentages[i] }}%)</span>
+          </div>
+          <div class="class-progress">
+            <div class="class-progress-fill class-fill-{{ i }}" style="width: {{ class_balance.percentages[i] }}%"></div>
+          </div>
+        </div>
+        {% endfor %}
+
+        <div class="mt-3 pt-3 border-top-subtle">
+          <small class="text-muted">
+            <i class="fas fa-info-circle me-1"></i>
+            Classes moderadamente balanceadas (29–40%). Nenhuma classe dominante.
+          </small>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Comparison Chart -->
+<div class="card mb-4">
+  <div class="card-header">
+    <span class="card-title"><i class="fas fa-chart-bar me-2"></i>Comparação de Métricas por Algoritmo</span>
+  </div>
+  <div class="card-body">
+    <div id="chart-metrics-home"></div>
+  </div>
+</div>
+
+<!-- Pipeline Steps -->
+<div class="card mb-4">
+  <div class="card-header">
+    <span class="card-title"><i class="fas fa-diagram-project me-2"></i>Pipeline de Machine Learning</span>
+  </div>
+  <div class="card-body">
+    <div class="row g-2">
+      {% set steps = [
+        ('1', 'Carregamento dos Dados', 'Carregamento do Wine Dataset via Scikit-Learn. 178 amostras, 13 features, 3 classes.', 'fa-database', 'eda', 'etapa-1'),
+        ('2', 'Análise EDA', 'Distribuição de classes, detecção de outliers via IQR, matriz de correlação.', 'fa-magnifying-glass', 'eda', 'etapa-2'),
+        ('3', 'Estatísticas Descritivas', 'Média, desvio padrão, quartis por feature. Comparativo entre cultivares.', 'fa-calculator', 'eda', 'etapa-3'),
+        ('4', 'Visualizações', 'Histogramas, boxplots, scatter plots e scatter matrix.', 'fa-chart-column', 'visualizacoes', ''),
+        ('5', 'Pré-processamento', 'Padronização com StandardScaler (média=0, std=1).', 'fa-sliders', 'modelos', 'etapa-5'),
+        ('6', 'Divisão Treino/Teste', 'Split 80/20 estratificado com random_state=42.', 'fa-scissors', 'modelos', 'etapa-6'),
+        ('7', 'Algoritmos ML', 'KNN, Decision Tree, Random Forest e SVM com Cross-Validation.', 'fa-brain', 'modelos', 'etapa-7'),
+        ('8', 'Avaliação', 'Accuracy, Precision, Recall, F1, matrizes de confusão e feature importance.', 'fa-chart-simple', 'modelos', 'etapa-8'),
+      ] %}
+      {% for num, title, desc, icon, link, anchor in steps %}
+      <div class="col-12 col-sm-6 col-xl-3">
+        <a href="{{ url_for(link) }}{% if anchor %}#{{ anchor }}{% endif %}" class="pipeline-step text-decoration-none">
+          <div class="step-num">{{ num }}</div>
+          <div>
+            <div class="step-title"><i class="fas {{ icon }} me-1"></i>{{ title }}</div>
+            <div class="step-desc">{{ desc }}</div>
+          </div>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Team -->
+<div class="card mb-4">
+  <div class="card-header">
+    <span class="card-title"><i class="fas fa-users me-2"></i>Grupo</span>
+  </div>
+  <div class="card-body">
+    <div class="d-flex flex-wrap gap-2">
+      {% for member in ['Caio Queiroz Caetano', 'Davi Eduardo Costa Miranda', 'Luis Fernando M. A. Lourenço', 'Nathalia Gualberto Lopes', 'Vitória Cordeiro Albuquerque'] %}
+      <div class="member-chip">
+        <i class="fas fa-user-circle me-1"></i>{{ member }}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  renderChart('chart-metrics-home', {{ fig_metrics | safe }});
+</script>
+{% endblock %}

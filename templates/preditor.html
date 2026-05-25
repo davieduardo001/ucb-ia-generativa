@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% block title %}Preditor{% endblock %}
+{% block page_title %}Preditor de Cultivar{% endblock %}
+
+{% block content %}
+
+<div class="section-header mb-4">
+  <div class="section-icon"><i class="fas fa-flask"></i></div>
+  <div>
+    <div class="section-title">Preditor Interativo</div>
+    <div class="section-subtitle">Ajuste os valores físico-químicos e veja a classificação de cada modelo em tempo real.</div>
+  </div>
+</div>
+
+{% if error %}
+<div class="error-box mb-4">
+  <i class="fas fa-triangle-exclamation"></i>
+  <span><strong>Erro:</strong> {{ error }}</span>
+</div>
+{% endif %}
+
+<!-- Majority Vote Banner (só aparece após predição) -->
+{% if prediction_results %}
+{% set majority = prediction_results['_majority'] %}
+{% set majority_idx = class_names.index(majority) %}
+<div class="majority-banner mb-4">
+  <div class="majority-icon">🍷</div>
+  <div>
+    <div class="majority-label">Voto majoritário dos modelos</div>
+    <div class="majority-class" style="color: {{ class_colors[majority_idx] }}">{{ majority }}</div>
+    <div class="majority-sub">
+      {% set votes = [] %}
+      {% for name, r in prediction_results.items() if name != '_majority' %}
+        {% if r.class_name == majority %}{% set _ = votes.append(name) %}{% endif %}
+      {% endfor %}
+      {{ votes|length }}/{{ prediction_results|length - 1 }} modelos concordam
+    </div>
+  </div>
+</div>
+
+<!-- Result Cards -->
+<div class="row g-3 mb-4">
+  {% for name, r in prediction_results.items() if name != '_majority' %}
+  {% set is_best = (r.class_name == majority) %}
+  <div class="col-12 col-sm-6 col-xl-3">
+    <div class="pred-result-card {% if is_best %}pred-best{% endif %}">
+      <div class="pred-model-name"><i class="fas fa-robot me-1"></i>{{ name }}</div>
+
+      <div class="pred-class-pill"
+           style="background: {{ r.color }}22; color: {{ r.color }}; border: 1px solid {{ r.color }}55">
+        {{ r.class_name }}
+      </div>
+
+      {% if r.probabilities %}
+      <div class="mt-2">
+        {% for i, prob in r.probabilities | enumerate %}
+        <div class="pred-proba-bar-wrap">
+          <div class="pred-proba-label">
+            <span>{{ class_names[i] }}</span>
+            <span>{{ "%.1f" | format(prob * 100) }}%</span>
+          </div>
+          <div class="pred-proba-bar">
+            <div class="pred-proba-fill"
+                 style="width: {{ prob * 100 }}%; background: {{ class_colors[i] }}"></div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="mt-2" style="font-size:.72rem; color: var(--text-dim)">
+        <i class="fas fa-info-circle me-1"></i>SVM sem probabilidade (predict_proba desabilitado)
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<!-- Form + Input -->
+<div class="row g-4">
+
+  <!-- Left: Form -->
+  <div class="col-12 col-lg-7">
+    <div class="pred-form-card">
+      <div class="card-header">
+        <span class="card-title"><i class="fas fa-sliders me-2"></i>Atributos Físico-Químicos</span>
+        <span class="ms-auto" style="font-size:.72rem; color: var(--text-muted)">
+          <i class="fas fa-circle-info me-1"></i>Arraste os sliders ou edite os valores
+        </span>
+      </div>
+      <div class="card-body">
+        <form method="POST" id="predForm">
+          <div class="row g-3">
+            {% for feat in features %}
+            {% set s = feature_stats[feat] %}
+            {% set step = [(s.max - s.min) / 200, 0.001] | max | round(4) %}
+            {% set cur = input_values[feat] if input_values else s.mean %}
+
+            <div class="col-12 col-sm-6">
+              <div class="feat-input-group">
+                <div class="feat-input-label">
+                  <span class="feat-input-name">{{ feat }}</span>
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="feat-input-meta">{{ "%.3f" | format(s.min) }} – {{ "%.3f" | format(s.max) }}</span>
+                    <input type="number"
+                           class="feat-number-input"
+                           id="num_{{ s.safe_name }}"
+                           value="{{ "%.4f" | format(cur) }}"
+                           step="any"
+                           oninput="syncSlider('{{ s.safe_name }}', this.value)">
+                  </div>
+                </div>
+                <input type="range"
+                       name="{{ s.safe_name }}"
+                       id="rng_{{ s.safe_name }}"
+                       min="{{ s.min }}" max="{{ s.max }}" step="{{ step }}"
+                       value="{{ "%.4f" | format(cur) }}"
+                       oninput="syncNumber('{{ s.safe_name }}', this.value)">
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="row g-2 mt-3">
+            <div class="col-8">
+              <button type="submit" class="btn-predict">
+                <i class="fas fa-wand-magic-sparkles me-2"></i>Classificar Vinho
+              </button>
+            </div>
+            <div class="col-4">
+              <button type="button" class="btn-reset" onclick="resetForm()">
+                <i class="fas fa-rotate-left me-1"></i>Reset
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Info Panel -->
+  <div class="col-12 col-lg-5">
+
+    <!-- Classes -->
+    <div class="card mb-3">
+      <div class="card-header">
+        <span class="card-title"><i class="fas fa-layer-group me-2"></i>Classes Possíveis</span>
+      </div>
+      <div class="card-body">
+        {% for i, cls in class_names | enumerate %}
+        <div class="d-flex align-items-center gap-3 mb-3 {% if not loop.last %}pb-3 border-bottom{% endif %}"
+             style="border-color: var(--border) !important">
+          <div style="width:12px; height:12px; border-radius:50%; background: {{ class_colors[i] }}; flex-shrink:0"></div>
+          <div>
+            <div style="font-size:.85rem; font-weight:600; color: {{ class_colors[i] }}">{{ cls }}</div>
+            <div style="font-size:.72rem; color: var(--text-muted)">
+              {% if i == 0 %}Alto álcool, alta prolina — perfil encorpado{% endif %}
+              {% if i == 1 %}Altos flavanoids e fenóis — perfil aromático{% endif %}
+              {% if i == 2 %}Baixo hue e od280/od315 — perfil distinto{% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Feature reference -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title"><i class="fas fa-table me-2"></i>Referência das Features</span>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm mb-0">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th class="text-end">Média</th>
+                <th class="text-end">Std</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for feat in features %}
+              {% set s = feature_stats[feat] %}
+              <tr>
+                <td class="feat-cell">{{ feat }}</td>
+                <td class="text-end text-mono">{{ "%.3f" | format(s.mean) }}</td>
+                <td class="text-end text-mono text-muted">{{ "%.3f" | format(s.std) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Sync range → number
+  function syncNumber(safe, val) {
+    const n = document.getElementById('num_' + safe);
+    if (n) n.value = parseFloat(val).toFixed(4);
+  }
+
+  // Sync number → range
+  function syncSlider(safe, val) {
+    const r = document.getElementById('rng_' + safe);
+    if (r) r.value = val;
+    // also update the hidden form value via range name
+    r.dispatchEvent(new Event('input'));
+  }
+
+  // Reset all sliders to mean values
+  const means = {
+    {% for feat in features %}
+    "{{ feature_stats[feat].safe_name }}": {{ feature_stats[feat].mean }},
+    {% endfor %}
+  };
+
+  function resetForm() {
+    for (const [safe, mean] of Object.entries(means)) {
+      const r = document.getElementById('rng_' + safe);
+      const n = document.getElementById('num_' + safe);
+      if (r) r.value = mean;
+      if (n) n.value = mean.toFixed(4);
+    }
+  }
+</script>
+{% endblock %}

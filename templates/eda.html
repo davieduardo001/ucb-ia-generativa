@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}EDA & Estatísticas{% endblock %}
+{% block page_title %}EDA &amp; Estatísticas{% endblock %}
+
+{% block content %}
+
+<!-- Etapa 1 — Dataset Info -->
+<div id="etapa-1" class="section-header mb-3">
+  <div class="section-icon"><i class="fas fa-database"></i></div>
+  <div>
+    <div class="section-title">Etapa 1 — Carregamento dos Dados</div>
+    <div class="section-subtitle">{{ dataset_info.descricao }}</div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-5">
+    <div class="card h-100">
+      <div class="card-header"><span class="card-title"><i class="fas fa-circle-info me-2"></i>Informações Gerais</span></div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tbody>
+            <tr><td class="text-muted">Amostras</td><td class="fw-semibold">{{ dataset_info.n_samples }}</td></tr>
+            <tr><td class="text-muted">Atributos</td><td class="fw-semibold">{{ dataset_info.n_features }}</td></tr>
+            <tr><td class="text-muted">Classes</td><td>
+              {% for cls in dataset_info.classes %}
+              <span class="badge-class badge-class-{{ loop.index0 }} px-2 py-1 rounded me-1" style="font-size:.75rem">{{ cls }}</span>
+              {% endfor %}
+            </td></tr>
+            <tr><td class="text-muted">Problema</td><td class="fw-semibold">Classificação Multiclasse</td></tr>
+            <tr><td class="text-muted">Valores nulos</td><td>
+              {% if dataset_info.has_nulls %}
+              <span class="text-danger"><i class="fas fa-xmark me-1"></i>Encontrados</span>
+              {% else %}
+              <span class="text-success"><i class="fas fa-check me-1"></i>Nenhum</span>
+              {% endif %}
+            </td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-7">
+    <div class="card h-100">
+      <div class="card-header"><span class="card-title"><i class="fas fa-list me-2"></i>Atributos Disponíveis</span></div>
+      <div class="card-body">
+        <div class="row g-1">
+          {% for feat in dataset_info.features %}
+          <div class="col-12 col-sm-6">
+            <div class="feat-chip">
+              <span class="feat-num">{{ loop.index }}</span>
+              <span class="feat-name">{{ feat }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<hr class="section-divider">
+
+<!-- Etapa 2 — EDA -->
+<div id="etapa-2" class="section-header mb-3">
+  <div class="section-icon"><i class="fas fa-magnifying-glass-chart"></i></div>
+  <div>
+    <div class="section-title">Etapa 2 — Análise Exploratória de Dados</div>
+    <div class="section-subtitle">Balanceamento de classes, outliers e correlações entre atributos.</div>
+  </div>
+</div>
+
+<!-- Class balance charts -->
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-6">
+    <div class="card">
+      <div class="card-header"><span class="card-title"><i class="fas fa-chart-bar me-2"></i>Distribuição das Classes</span></div>
+      <div class="card-body"><div id="chart-bar"></div></div>
+    </div>
+  </div>
+  <div class="col-12 col-md-6">
+    <div class="card">
+      <div class="card-header"><span class="card-title"><i class="fas fa-chart-pie me-2"></i>Proporção por Classe</span></div>
+      <div class="card-body"><div id="chart-pie"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Analysis note -->
+<div class="info-box mb-4">
+  <i class="fas fa-lightbulb me-2 text-accent"></i>
+  <span>As classes estão <strong>moderadamente balanceadas</strong> (entre 29% e 40%). Nenhuma classe é dominante, o que favorece o aprendizado dos modelos de classificação.</span>
+</div>
+
+<!-- Outliers -->
+<div class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <span class="card-title"><i class="fas fa-triangle-exclamation me-2"></i>Outliers Detectados (método IQR)</span>
+    <span class="badge-count">{{ outliers | length }} feature(s)</span>
+  </div>
+  <div class="card-body">
+    {% if outliers %}
+    <div class="row g-2">
+      {% for feat, count in outliers.items() | sort(attribute='1', reverse=True) %}
+      <div class="col-12 col-sm-6 col-md-4">
+        <div class="outlier-item">
+          <div class="outlier-feat">{{ feat }}</div>
+          <div class="outlier-bar">
+            <div class="outlier-fill" style="width: {{ [count * 25, 100] | min }}%"></div>
+          </div>
+          <div class="outlier-count">{{ count }} outlier{{ 's' if count > 1 else '' }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-muted mb-0"><i class="fas fa-check me-1"></i>Nenhum outlier significativo detectado.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Correlation Heatmap -->
+<div class="card mb-4">
+  <div class="card-header">
+    <span class="card-title"><i class="fas fa-grid me-2"></i>Heatmap de Correlação</span>
+  </div>
+  <div class="card-body">
+    <div id="chart-corr"></div>
+    <div class="info-box mt-3">
+      <i class="fas fa-lightbulb me-2 text-accent"></i>
+      <span>Correlações fortes positivas entre <strong>flavanoids ↔ total_phenols</strong> e <strong>od280 ↔ flavanoids</strong>. Correlações negativas notáveis envolvem <strong>color_intensity</strong> e <strong>hue</strong>.</span>
+    </div>
+  </div>
+</div>
+
+<hr class="section-divider">
+
+<!-- Etapa 3 — Descriptive Statistics -->
+<div id="etapa-3" class="section-header mb-3">
+  <div class="section-icon"><i class="fas fa-calculator"></i></div>
+  <div>
+    <div class="section-title">Etapa 3 — Estatísticas Descritivas</div>
+    <div class="section-subtitle">Sumário estatístico de todos os atributos, geral e por classe.</div>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><span class="card-title"><i class="fas fa-table me-2"></i>Estatísticas Gerais</span></div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th class="text-end">Média</th>
+            <th class="text-end">Std</th>
+            <th class="text-end">Mín</th>
+            <th class="text-end">Q25</th>
+            <th class="text-end">Mediana</th>
+            <th class="text-end">Q75</th>
+            <th class="text-end">Máx</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for feat in features %}
+          {% set s = desc_stats[feat] %}
+          <tr>
+            <td class="feat-cell">{{ feat }}</td>
+            <td class="text-end text-mono">{{ "%.3f" | format(s.mean) }}</td>
+            <td class="text-end text-mono">{{ "%.3f" | format(s.std) }}</td>
+            <td class="text-end text-muted text-mono">{{ "%.3f" | format(s.min) }}</td>
+            <td class="text-end text-muted text-mono">{{ "%.3f" | format(s.q25) }}</td>
+            <td class="text-end text-mono">{{ "%.3f" | format(s.median) }}</td>
+            <td class="text-end text-muted text-mono">{{ "%.3f" | format(s.q75) }}</td>
+            <td class="text-end text-muted text-mono">{{ "%.3f" | format(s.max) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header"><span class="card-title"><i class="fas fa-layer-group me-2"></i>Média por Classe</span></div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead>
+          <tr>
+            <th>Feature</th>
+            {% for cls in class_names %}
+            <th class="text-end"><span class="badge-class badge-class-{{ loop.index0 }} px-2" style="font-size:.72rem">{{ cls }}</span></th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for feat in features %}
+          <tr>
+            <td class="feat-cell">{{ feat }}</td>
+            {% for cls in class_names %}
+            <td class="text-end text-mono">{{ "%.3f" | format(stats_by_class[feat][cls]) }}</td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="info-box mb-4">
+  <i class="fas fa-lightbulb me-2 text-accent"></i>
+  <ul class="mb-0 ps-3">
+    <li><strong>class_0</strong> tende a ter maior teor de álcool e prolina.</li>
+    <li><strong>class_1</strong> apresenta os maiores valores de flavanoids e fenóis.</li>
+    <li><strong>class_2</strong> tem menor hue e od280/od315, indicando perfil químico distinto.</li>
+  </ul>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  renderChart('chart-bar',  {{ fig_bar  | safe }});
+  renderChart('chart-pie',  {{ fig_pie  | safe }});
+  renderChart('chart-corr', {{ fig_corr | safe }});
+</script>
+{% endblock %}
