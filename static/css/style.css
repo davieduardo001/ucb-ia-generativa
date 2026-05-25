@@ -123,10 +123,6 @@ html, body {
 }
 .sidebar-toggle:hover { background: var(--bg-hover); color: var(--text); }
 
-.topbar-crumb  { display: flex; align-items: center; gap: 8px; font-size: .82rem; }
-.crumb-parent  { color: var(--text-muted); }
-.crumb-sep     { color: var(--text-dim); font-size: .65rem; }
-.crumb-current { color: var(--text); font-weight: 600; }
 .topbar-badges { margin-left: auto; }
 
 .tb-badge {
